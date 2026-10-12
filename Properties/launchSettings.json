@@ -1,0 +1,21 @@
+{
+  "profiles": {
+    "stdio": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "DOTNET_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": ""
+    },
+    "http": {
+      "commandName": "Project",
+      "commandLineArgs": "--http",
+      "environmentVariables": {
+        "DOTNET_ENVIRONMENT": "Development",
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "http://localhost:5160",
+      "launchBrowser": false
+    }
+  }
+}

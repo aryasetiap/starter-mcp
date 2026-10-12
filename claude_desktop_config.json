@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "starter-mcp": {
+      "command": "dotnet",
+      "args": ["run", "--project", "/ABSOLUTE/PATH/TO/starter.mcp"],
+      "env": {
+        "DOTNET_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

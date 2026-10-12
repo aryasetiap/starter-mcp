@@ -1,0 +1,29 @@
+## Build outputs
+bin/
+obj/
+out/
+
+## User-specific files & IDEs
+*.user
+*.suo
+*.userprefs
+*.sln.docstates
+.vs/
+.vscode/
+.idea/
+
+## Logs & background outputs
+*.log
+logs/
+nohup.out
+
+## Configuration & environment (prevent credential leaks)
+appsettings.Development.json
+appsettings.Local.json
+*.local.json
+.env
+.env.*
+
+## OS files
+.DS_Store
+Thumbs.db
