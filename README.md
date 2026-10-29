@@ -6,6 +6,20 @@ Template resmi MCP (Model Context Protocol) Server untuk ekosistem **Satu APBN**
 
 ---
 
+## Skill untuk AI Coding Agent
+
+Skill workspace [`mcp-developer`](../.agents/skills/mcp-developer/SKILL.md) memandu scaffolding, tools/prompts, capability manifest, keamanan konfigurasi, pengujian, dan registrasi melalui IAM.
+
+Contoh pemakaian pada coding agent yang mendukung skills:
+
+```text
+Gunakan $mcp-developer untuk membuat MCP domain anggaran dari starter.mcp.
+```
+
+Skill ini berada di `.agents/skills/mcp-developer/` pada root workspace Satu APBN. Ini bukan persona Copilot `@mcp-developer`; ketersediaan otomatis mengikuti dukungan discovery skill pada agent yang digunakan.
+
+---
+
 ## 🚀 Quick Clone (1 Perintah)
 
 Gunakan `clone.js` untuk membuat MCP Server baru secara instan:
@@ -264,29 +278,21 @@ Cocok untuk MCP yang berinteraksi dengan API eksternal (seperti `web-search.mcp`
 
 ---
 
-## 🔗 Integrasi ke Assistant API Satu APBN
+## 🔗 Integrasi melalui IAM Registry
 
-Satu APBN mendukung registrasi MCP secara terdesentralisasi:
+Developer MCP cukup mengembangkan servernya sendiri dan mendaftarkannya melalui pengelolaan aplikasi IAM. Tidak perlu membuka, meng-clone, atau mengubah repository `assistant.api`.
 
-### 1. Registrasi via Database IAM (Rekomendasi Staging & Production)
-MCP server yang aktif didaftarkan pada tabel database IAM (`mcp_servers`), sehingga `assistant.api` membaca registry secara dinamis tanpa perlu deploy ulang kode:
-- **Server Name**: `budget`
-- **Mcp Endpoint Url**: `http://localhost:5170/mcp`
-- **Is Active**: `true`
+1. Siapkan `capability_manifest`, `classifier_prompt`, `domain_rules`, dan deskripsi tool.
+2. Minta administrator IAM membuat aplikasi dengan **Type = Mcp**, **Status = Active**, key yang sama dengan `ServerKey` manifest, deskripsi kemampuan, dan **McpEndpointUrl** yang dapat dijangkau assistant.
+3. Berikan permission MCP kepada user/role yang sesuai; atur relasi frontend bila diperlukan.
+4. Selaraskan autentikasi server dengan administrator platform melalui secret management.
+5. Uji pilihan MCP manual dan routing otomatis melalui aplikasi pengguna.
 
-### 2. Registrasi via Konfigurasi Lokal (Development Fallback)
-Untuk pengujian lokal cepat, Anda dapat mendaftarkan endpoint pada `assistant.api/appsettings.Development.json`:
-```json
-{
-  "Mcp": {
-    "Servers": {
-      "budget": "http://localhost:5170"
-    }
-  }
-}
-```
+Registry IAM bersumber dari tabel `apps` dan dibaca melalui `GET /iam-agent/mcp-servers/active`; jangan membuat tabel `mcp_servers` atau mendaftarkan endpoint melalui `Mcp.Servers` pada konfigurasi assistant.
 
-Assistant API akan secara otomatis membaca Tool dan Prompts yang diekspos oleh MCP Server Anda saat startup via protokol SSE (`GET /mcp/sse`)!
+Discovery dilakukan saat runtime dan dapat tertunda oleh cache: registri sekitar 5 menit dan profil manifest sekitar 10 menit. Registrasi MCP yang mengikuti kontrak yang didukung tidak memerlukan rebuild atau restart rutin assistant. Autentikasi dengan skema baru dapat membutuhkan konfigurasi platform oleh administrator.
+
+Lihat [Langkah 7 panduan](PANDUAN_PEMBUATAN_MCP.md#langkah-7-registrasi-mcp-melalui-iam). Versi Word bergambar tersedia di [PANDUAN_PEMBUATAN_MCP.docx](PANDUAN_PEMBUATAN_MCP.docx).
 
 ---
 

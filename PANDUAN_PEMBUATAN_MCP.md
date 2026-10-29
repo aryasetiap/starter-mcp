@@ -13,7 +13,7 @@ Dokumen ini adalah panduan teknis **langkah demi langkah (step-by-step)** bagi s
 6. [Langkah 4: Mengembangkan Prompts (Classifier, Domain Rules, & Capability Manifest)](#langkah-4-mengembangkan-prompts-classifier-domain-rules--capability-manifest)
 7. [Langkah 5: Integrasi Sumber Data (Database / API)](#langkah-5-integrasi-sumber-data-database--api)
 8. [Langkah 6: Pengujian Mandiri (Lokal)](#langkah-6-pengujian-mandiri-lokal)
-9. [Langkah 7: Menghubungkan ke Assistant API Satu APBN (Zero Code Change)](#langkah-7-menghubungkan-ke-assistant-api-satu-apbn-zero-code-change)
+9. [Langkah 7: Registrasi MCP melalui IAM](#langkah-7-registrasi-mcp-melalui-iam)
 10. [Langkah 8: Deployment Container (Docker / Kubernetes)](#langkah-8-deployment-container-docker--kubernetes)
 11. [Checklist Kualitas Sebelum Pull Request](#checklist-kualitas-sebelum-pull-request)
 
@@ -26,7 +26,7 @@ MCP (Model Context Protocol) adalah standar terbuka yang memungkinkan LLM (Langu
 Dalam arsitektur **Satu APBN**, MCP Server berfungsi sebagai:
 1. **Penyedia Tool Spesifik Domain**: Melayani query bisnis, kalkulasi keuangan, atau pengambilan data tabular.
 2. **Kemandirian Domain**: Setiap domain bisnis (Debt, Anggaran, Pajak, Aset, HR, EIS) berada pada service MCP terpisah dan independen.
-3. **Transport HTTP/SSE**: Protokol standar Satu APBN untuk komunikasi terdistribusi dengan `assistant.api` (`GET /mcp/sse` untuk handshake dan `POST /mcp` untuk eksekusi JSON-RPC).
+3. **Transport HTTP/SSE**: Protokol standar Satu APBN untuk komunikasi terdistribusi dengan `assistant.api` (handshake SSE dan pengiriman JSON-RPC ke alamat POST yang diumumkan server; prefix mengikuti gateway).
 4. **Desentralisasi Routing Otonom**: Metadata perutean didefinisikan sendiri oleh masing-masing server MCP melalui prompt `capability_manifest`, sehingga penambahan domain baru **sama sekali tidak memerlukan modifikasi kode pada `assistant.api`**.
 
 ```mermaid
@@ -97,7 +97,7 @@ Hanya memuat placeholder environment variable. Jangan pernah menulis password at
   "Mcp": {
     "ServerName": "pr-budget-mcp",
     "ServerVersion": "1.0.0",
-    "ApiKey": "${MCP_API_KEY:YOUR_MCP_API_KEY}",
+    "ApiKey": "${MCP_API_KEY}",
     "Port": "5171"
   }
 }
@@ -117,7 +117,7 @@ File ini digunakan untuk menyimpan string koneksi dan API Key development lokal:
     "DefaultConnection": "Server=10.x.x.x,1433;Database=DB_BUDGET;User Id=usr;Password=pass;TrustServerCertificate=True;"
   },
   "Mcp": {
-    "ApiKey": "${MCP_API_KEY:mcp_sec_9d3a7f82b1c6d4e5f0a9b8c7d6e5f4a3b2c1d0e9}"
+    "ApiKey": "${MCP_API_KEY}"
   }
 }
 ```
@@ -192,8 +192,9 @@ public class PrBudgetTool(AppDbContext dbContext)
 
         foreach (var item in data)
         {
-            var persen = item.NilaiPagu > 0 ? (item.NilaiRealisasi / item.NilaiPagu) * 100m : 0m;
-            sb.AppendLine($"| {item.NamaProgram} | Rp {item.NilaiPagu:N0} | Rp {item.NilaiRealisasi:N0} | {persen:F2}% |");
+            decimal? persen = item.NilaiPagu > 0 ? (item.NilaiRealisasi / item.NilaiPagu) * 100m : null;
+            var persenText = persen.HasValue ? $"{persen.Value:F2}%" : "-";
+            sb.AppendLine($"| {item.NamaProgram} | Rp {item.NilaiPagu:N0} | Rp {item.NilaiRealisasi:N0} | {persenText} |");
         }
 
         return sb.ToString();
@@ -392,44 +393,62 @@ curl -i http://localhost:5171/healthz
 
 - **Dengan Header Key (Harus Diterima)**:
   ```bash
-  curl -i -H "X-MCP-Key: mcp_sec_9d3a7f82b1c6d4e5f0a9b8c7d6e5f4a3b2c1d0e9" http://localhost:5171/mcp
+  curl -i -N -H "X-MCP-Key: ${MCP_API_KEY}" -H "Accept: text/event-stream" http://localhost:5171/mcp/sse
   ```
-  *Respons yang diharapkan:* Lolos autentikasi dan diproses protokol MCP (mengembalikan respons JSON-RPC).
+  *Respons yang diharapkan:* Autentikasi lolos dan koneksi SSE dibuka. Gunakan klien MCP untuk `initialize`, `tools/list`, dan `prompts/get`; GET biasa belum membuktikan eksekusi JSON-RPC berhasil. Pastikan `MCP_API_KEY` telah diisi secara lokal tanpa mencetak nilainya.
 
 ---
 
-## Langkah 7: Menghubungkan ke Assistant API Satu APBN (Zero Code Change)
+## Langkah 7: Registrasi MCP melalui IAM
 
-> [!TIP]
-> **Kemandirian Penuh (Zero Code Change di `assistant.api`)**:
-> Anda **TIDAK PERLU mengubah kode apapun** pada repository `assistant.api`. Begitu MCP Server Anda terdaftar di IAM (atau di `appsettings.Development.json` untuk pengujian lokal), `assistant.api` akan secara otomatis:
-> 1. Membaca endpoint via auto-discovery registry IAM.
-> 2. Melakukan *handshake* SSE ke MCP Server Anda dan meminta prompt `capability_manifest`.
-> 3. Mendaftarkan kata kunci routing, deskripsi router, scope guard, dan aturan prioritas halaman secara *in-memory*.
-> 4. Mengambil `classifier_prompt` dan `domain_rules` saat memproses pertanyaan pengguna.
-> 
-> Tidak perlu pull request, tidak perlu compile ulang, dan tidak perlu restart service `assistant.api`!
+Developer MCP tidak perlu membuka, meng-clone, atau mengubah repository `assistant.api`. Registrasi endpoint dan pemberian akses dilakukan melalui IAM untuk lingkungan lokal, staging, maupun production.
 
-### Opsi A: Pengujian Lokal Cepat (Fallback via `assistant.api`)
-Buka file `assistant.api/appsettings.Development.json`:
-```json
-{
-  "Mcp": {
-    "Servers": {
-      "budget": "http://localhost:5171"
-    }
-  }
-}
-```
-*Catatan:* URL cukup menyertakan `http://localhost:<port>`. `McpClientService` akan secara otomatis menyambungkannya ke `/mcp/sse`.
+### 1. Siapkan server dan metadata domain
 
-### Opsi B: Lingkungan Staging & Production (IAM Database)
-Pada database IAM (`db_coreapbn_iam`), tambahkan record baru ke tabel master `mcp_servers`:
-```sql
-INSERT INTO mcp_servers (server_key, display_name, mcp_endpoint_url, is_active, created_at)
-VALUES ('budget', 'MCP Realisasi Anggaran', 'http://pr-budget-service:5171/mcp', true, NOW());
-```
-`assistant.api` akan secara dinamis mendeteksi MCP baru ini tanpa perlu build atau restart aplikasi!
+- Jalankan dan uji MCP Anda sendiri. Pastikan `/healthz`, transport MCP, autentikasi, `tools/list`, dan `prompts/get` berfungsi.
+- Sediakan prompt `capability_manifest`, `classifier_prompt`, dan `domain_rules` sesuai Langkah 4.
+- Gunakan `ServerKey` yang sama dengan key aplikasi MCP di IAM, misalnya `budget`. Nama folder project dapat tetap `pr-budget.mcp`.
+- Manifest mendeskripsikan kemampuan routing; manifest tidak memberikan permission pengguna dan tidak menggantikan otorisasi IAM.
+
+### 2. Daftarkan aplikasi melalui pengelolaan aplikasi IAM
+
+Minta administrator IAM membuat aplikasi dengan field berikut melalui portal administrasi IAM atau API pengelolaan aplikasi yang sudah tersedia:
+
+| Field | Nilai/petunjuk |
+|---|---|
+| Key | `budget`; unik dan sama dengan `ServerKey` manifest |
+| Nama | Nama layanan yang menjelaskan domain |
+| Tipe | `Mcp` |
+| Status | `Active` |
+| Deskripsi | Cakupan kemampuan dan batas domain, bukan sekadar nama layanan |
+| MCP Endpoint URL | Alamat MCP yang dapat dijangkau jaringan assistant, misalnya `http://pr-budget-service:5171/mcp` |
+
+IAM menyimpan aplikasi pada tabel `apps`, bukan tabel `mcp_servers`. Jangan melakukan INSERT SQL manual berdasarkan contoh skema: gunakan alur pengelolaan IAM agar validasi, relasi, dan audit tetap dijalankan.
+
+Alamat `localhost` hanya sesuai bila assistant dan MCP berjalan pada host/network namespace yang sama. Pada container atau cluster, gunakan DNS Service/gateway yang dapat diakses assistant. Cocokkan prefix endpoint dan route SSE dengan konfigurasi gateway, lalu uji dari jaringan pemanggil.
+
+### 3. Berikan permission dan selaraskan autentikasi
+
+- Administrator memberikan akses MCP kepada user/role yang sesuai melalui policy IAM.
+- Bila MCP ditautkan ke aplikasi frontend, atur relasi aplikasi tersebut melalui IAM sesuai kebutuhan penampilan/pemilihan modul.
+- Koordinasikan service key dengan administrator platform melalui secret management. API key MCP berbeda dari API key provider LLM; jangan mencantumkan keduanya dalam dokumen, kode, atau Git.
+- MCP dengan skema autentikasi baru, misalnya penerusan token pengguna, dapat membutuhkan penyesuaian konfigurasi platform oleh administrator. Ini bukan langkah mengubah repository assistant oleh developer MCP.
+
+### 4. Biarkan discovery runtime membaca registrasi
+
+Assistant mengambil daftar aplikasi MCP aktif melalui `GET /iam-agent/mcp-servers/active`. Pada pemuatan/penyegaran profil routing, assistant menghubungi endpoint MCP dan membaca prompt `capability_manifest`. Metadata tool diambil melalui protokol MCP; prompt `classifier_prompt` dan `domain_rules` digunakan pada alur pemrosesan pertanyaan.
+
+Registrasi MCP yang mengikuti kontrak yang sudah didukung tidak memerlukan perubahan kode atau rebuild assistant. Discovery tidak selalu langsung: kode saat panduan ini diperbarui menggunakan cache registri sekitar 5 menit dan profil manifest sekitar 10 menit. Penyegaran berlangsung saat data diminta; kombinasi cache dan gangguan jaringan dapat menunda keterbacaan lebih lama. Restart bukan prasyarat registrasi rutin.
+
+### 5. Verifikasi melalui aplikasi pengguna
+
+1. Login menggunakan user yang telah mendapat akses MCP.
+2. Periksa apakah MCP tersedia untuk dipilih di aplikasi.
+3. Pilih MCP secara manual dan kirim pertanyaan dalam cakupan domain untuk menguji tool.
+4. Uji mode otomatis menggunakan frasa spesifik dari `RoutingHints`; pastikan domain yang dipilih benar.
+5. Uji pengguna tanpa permission dan data kosong: akses harus ditolak sesuai aturan, dan hasil kosong tidak boleh diganti angka buatan.
+
+Jika belum terdeteksi, periksa status aplikasi, kesamaan key, permission, konektivitas, API key, JSON manifest, dan waktu cache bersama administrator. Developer cukup memperbaiki server MCP atau metadata IAM yang menjadi tanggung jawabnya.
 
 ---
 
@@ -445,7 +464,7 @@ docker build -t satuapbn/pr-budget.mcp:latest .
 ### 2. Jalankan Container
 ```bash
 docker run -d -p 5171:5171 \
-  -e MCP_API_KEY="mcp_sec_prod_xxxx" \
+  -e MCP_API_KEY \
   -e ConnectionStrings__DefaultConnection="Server=sql-prod;Database=DB_BUDGET;..." \
   --name pr-budget-mcp satuapbn/pr-budget.mcp:latest
 ```
@@ -482,3 +501,7 @@ Sebelum membuat PR atau menggabungkan kode ke branch utama, lakukan verifikasi:
 - [ ] Endpoint `/healthz` merespons `200 OK`.
 - [ ] Autentikasi header `X-MCP-Key` berhasil memvalidasi request.
 - [ ] Format respons mematuhi prinsip **Zero Dummy Data**.
+
+- [ ] Aplikasi bertipe `Mcp` terdaftar aktif di IAM dengan endpoint yang dapat dijangkau.
+- [ ] Key IAM sesuai `ServerKey` manifest dan permission pengguna telah diverifikasi.
+- [ ] Registrasi tidak memerlukan perubahan repository `assistant.api`.
