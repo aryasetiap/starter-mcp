@@ -10,10 +10,10 @@ Dokumen ini adalah panduan teknis **langkah demi langkah (step-by-step)** bagi s
 3. [Langkah 1: Inisialisasi Project dengan `clone.js`](#langkah-1-inisialisasi-project-dengan-clonejs)
 4. [Langkah 2: Konfigurasi & Keamanan Kredensial](#langkah-2-konfigurasi--keamanan-kredensial)
 5. [Langkah 3: Mengembangkan MCP Tools](#langkah-3-mengembangkan-mcp-tools)
-6. [Langkah 4: Mengembangkan Prompts (Classifier & Domain Rules)](#langkah-4-mengembangkan-prompts-classifier--domain-rules)
+6. [Langkah 4: Mengembangkan Prompts (Classifier, Domain Rules, & Capability Manifest)](#langkah-4-mengembangkan-prompts-classifier-domain-rules--capability-manifest)
 7. [Langkah 5: Integrasi Sumber Data (Database / API)](#langkah-5-integrasi-sumber-data-database--api)
 8. [Langkah 6: Pengujian Mandiri (Lokal)](#langkah-6-pengujian-mandiri-lokal)
-9. [Langkah 7: Menghubungkan ke Assistant API Satu APBN](#langkah-7-menghubungkan-ke-assistant-api-satu-apbn)
+9. [Langkah 7: Menghubungkan ke Assistant API Satu APBN (Zero Code Change)](#langkah-7-menghubungkan-ke-assistant-api-satu-apbn-zero-code-change)
 10. [Langkah 8: Deployment Container (Docker / Kubernetes)](#langkah-8-deployment-container-docker--kubernetes)
 11. [Checklist Kualitas Sebelum Pull Request](#checklist-kualitas-sebelum-pull-request)
 
@@ -27,6 +27,7 @@ Dalam arsitektur **Satu APBN**, MCP Server berfungsi sebagai:
 1. **Penyedia Tool Spesifik Domain**: Melayani query bisnis, kalkulasi keuangan, atau pengambilan data tabular.
 2. **Kemandirian Domain**: Setiap domain bisnis (Debt, Anggaran, Pajak, Aset, HR, EIS) berada pada service MCP terpisah dan independen.
 3. **Transport HTTP/SSE**: Protokol standar Satu APBN untuk komunikasi terdistribusi dengan `assistant.api` (`GET /mcp/sse` untuk handshake dan `POST /mcp` untuk eksekusi JSON-RPC).
+4. **Desentralisasi Routing Otonom**: Metadata perutean didefinisikan sendiri oleh masing-masing server MCP melalui prompt `capability_manifest`, sehingga penambahan domain baru **sama sekali tidak memerlukan modifikasi kode pada `assistant.api`**.
 
 ```mermaid
 flowchart LR
@@ -68,6 +69,7 @@ Jangan membuat project dari folder kosong. Gunakan script automasi yang ada di `
    - Mengubah nama file `.csproj`, `Tool.cs`, dan `Prompts.cs`.
    - Mengganti namespace C# menjadi `pr_budget_mcp`.
    - Menyesuaikan nomor port pada `Program.cs`, `launchSettings.json`, dan `Dockerfile`.
+   - Menyesuaikan isi prompt `capability_manifest`, `classifier_prompt`, dan `domain_rules` dengan nama domain baru.
    - Mengabaikan file kredensial development agar tidak ter-commit ke git.
    - Membersihkan build artifacts (`bin/`, `obj/`, `.git/`, `clone.js`).
 
@@ -201,7 +203,7 @@ public class PrBudgetTool(AppDbContext dbContext)
 
 ---
 
-## Langkah 4: Mengembangkan Prompts (Classifier & Domain Rules)
+## Langkah 4: Mengembangkan Prompts (Classifier, Domain Rules, & Capability Manifest)
 
 Asisten Satu APBN mengekstrak kecerdasan domain melalui **MCP Prompts**.
 
@@ -257,6 +259,46 @@ public class PrBudgetPrompts
         1. Sajikan data menggunakan tabel markdown yang rapi.
         2. Tuliskan nominal dalam Rupiah penuh dengan pemisah ribuan (Rp 1.500.000.000) atau dalam Triliun/Miliar (Rp 1,5 Triliun) untuk ringkasan eksekutif.
         3. Zero Dummy Data: Jangan mengarang angka anggaran jika data tidak ditemukan di database.
+        """;
+    }
+
+    // 3. CAPABILITY MANIFEST (Wajib untuk Dynamic Routing)
+    // Profil routing independen yang dibaca otomatis oleh assistant.api via protokol MCP
+    [McpServerPrompt(Name = "capability_manifest")]
+    [Description("Manifest profil kapabilitas routing dinamis untuk Domain Anggaran")]
+    public string GetCapabilityManifest()
+    {
+        return """
+        {
+          "ServerKey": "budget",
+          "RouterDescription": "- \"budget\": Untuk pertanyaan terkait anggaran, pagu K/L, alokasi APBN, penyerapan/realisasi belanja, dan sisa anggaran instansi pemerintah.",
+          "Aliases": ["Budget MCP", "budget", "pr-budget", "anggaran", "pr-budget.mcp", "budget mcp"],
+          "RoutingHints": [
+            { "Phrase": "realisasi anggaran", "Weight": 10 },
+            { "Phrase": "penyerapan anggaran", "Weight": 10 },
+            { "Phrase": "pagu anggaran", "Weight": 10 },
+            { "Phrase": "alokasi anggaran", "Weight": 10 },
+            { "Phrase": "sisa anggaran", "Weight": 10 },
+            { "Phrase": "anggaran kemenkeu", "Weight": 8 },
+            { "Phrase": "anggaran kementerian", "Weight": 8 },
+            { "Phrase": "anggaran", "Weight": 5 },
+            { "Phrase": "pagu", "Weight": 5 }
+          ],
+          "PagePathRules": [
+            { "Contains": "budget", "Priority": 80 },
+            { "Contains": "anggaran", "Priority": 80 }
+          ],
+          "IcaHints": [
+            "anggaran", "pagu", "realisasi", "penyerapan", "belanja"
+          ],
+          "ClarificationGroup": null,
+          "ClarificationLabel": null,
+          "ClarificationOrder": 0,
+          "SourceLabel": "Database Anggaran",
+          "AgentDomainName": "Pengelolaan Anggaran (Budget)",
+          "ScopeGuard": "\n\nCRITICAL DIRECTIVE (STRICT BUDGET MODE):\n1. Anda sedang dikonfigurasi dalam mode sektor khusus: **Budget MCP (Sistem Anggaran)**.\n2. Anda HANYA diizinkan menjawab pertanyaan yang berkaitan dengan data alokasi pagu, realisasi anggaran, dan penyerapan belanja K/L.\n3. Jika pengguna menanyakan hal di luar topik tersebut, tolak secara sopan dan jelaskan batasan domain Anda.",
+          "ToolNamePatterns": ["get_realisasi_anggaran"]
+        }
         """;
     }
 }
@@ -356,9 +398,17 @@ curl -i http://localhost:5171/healthz
 
 ---
 
-## Langkah 7: Menghubungkan ke Assistant API Satu APBN
+## Langkah 7: Menghubungkan ke Assistant API Satu APBN (Zero Code Change)
 
-Satu APBN mendukung registrasi terdesentralisasi:
+> [!TIP]
+> **Kemandirian Penuh (Zero Code Change di `assistant.api`)**:
+> Anda **TIDAK PERLU mengubah kode apapun** pada repository `assistant.api`. Begitu MCP Server Anda terdaftar di IAM (atau di `appsettings.Development.json` untuk pengujian lokal), `assistant.api` akan secara otomatis:
+> 1. Membaca endpoint via auto-discovery registry IAM.
+> 2. Melakukan *handshake* SSE ke MCP Server Anda dan meminta prompt `capability_manifest`.
+> 3. Mendaftarkan kata kunci routing, deskripsi router, scope guard, dan aturan prioritas halaman secara *in-memory*.
+> 4. Mengambil `classifier_prompt` dan `domain_rules` saat memproses pertanyaan pengguna.
+> 
+> Tidak perlu pull request, tidak perlu compile ulang, dan tidak perlu restart service `assistant.api`!
 
 ### Opsi A: Pengujian Lokal Cepat (Fallback via `assistant.api`)
 Buka file `assistant.api/appsettings.Development.json`:
@@ -427,7 +477,8 @@ Sebelum membuat PR atau menggabungkan kode ke branch utama, lakukan verifikasi:
 - [ ] Port yang dikonfigurasi unik dan tidak bentrok dengan service lokal lain yang sedang aktif.
 - [ ] `appsettings.Development.json` **TIDAK** ter-commit ke git (`git status` bersih).
 - [ ] Tool memiliki parameter `[Description]` yang jelas dan lengkap.
-- [ ] `classifier_prompt` dan `domain_rules` sudah didefinisikan dengan instruksi domain yang tepat.
+- [ ] Prompts (`classifier_prompt`, `domain_rules`, dan `capability_manifest`) sudah didefinisikan dengan instruksi domain yang tepat.
+- [ ] Format `capability_manifest` valid JSON dan memuat `ServerKey`, `RouterDescription`, `RoutingHints`, `PagePathRules`, `ScopeGuard`, dan `ToolNamePatterns`.
 - [ ] Endpoint `/healthz` merespons `200 OK`.
 - [ ] Autentikasi header `X-MCP-Key` berhasil memvalidasi request.
 - [ ] Format respons mematuhi prinsip **Zero Dummy Data**.

@@ -90,7 +90,7 @@ public class MyTool
 ```
 
 ### Menambahkan Prompt Baru
-Tambahkan method dengan atribut `[McpServerPrompt]` di dalam class yang memiliki atribut `[McpServerPromptType]`:
+Tambahkan method dengan atribut `[McpServerPrompt]` di dalam class yang memiliki atribut `[McpServerPromptType]` (`classifier_prompt`, `domain_rules`, dan `capability_manifest`):
 
 ```csharp
 [McpServerPromptType]
@@ -116,6 +116,34 @@ public class MyPrompts
         return "ATURAN DOMAIN ANGGARAN:\n" +
                "1. Sajikan data menggunakan tabel markdown yang rapi.\n" +
                "2. Zero Dummy Data: Jika data kosong, tampilkan '-' dan jangan mengarang angka pengganti.";
+    }
+
+    // 3. Capability Manifest (Wajib untuk Dynamic Routing): Profil routing otonom
+    [McpServerPrompt(Name = "capability_manifest")]
+    [Description("Manifest profil kapabilitas routing dinamis untuk domain ini")]
+    public string GetCapabilityManifest()
+    {
+        return """
+        {
+          "ServerKey": "budget",
+          "RouterDescription": "- \"budget\": Untuk pertanyaan dan operasi terkait domain anggaran.",
+          "Aliases": ["Budget MCP", "budget", "pr-budget", "budget mcp"],
+          "RoutingHints": [
+            { "Phrase": "alokasi anggaran", "Weight": 10 }
+          ],
+          "PagePathRules": [
+            { "Contains": "budget", "Priority": 80 }
+          ],
+          "IcaHints": ["anggaran", "alokasi"],
+          "ClarificationGroup": null,
+          "ClarificationLabel": null,
+          "ClarificationOrder": 0,
+          "SourceLabel": "Database Anggaran",
+          "AgentDomainName": "Domain Anggaran",
+          "ScopeGuard": "\n\nCRITICAL DIRECTIVE (STRICT BUDGET MODE):\n1. Anda sedang dikonfigurasi dalam mode sektor khusus: **Budget MCP**.\n2. Anda HANYA diizinkan menjawab pertanyaan yang berkaitan dengan domain ini.",
+          "ToolNamePatterns": ["hitung_alokasi"]
+        }
+        """;
     }
 }
 ```

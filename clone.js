@@ -23,7 +23,7 @@
 const fs   = require('fs');
 const path = require('path');
 
-// ─── Parse arguments ──────────────────────────────────────────
+// ─── Parse arguments ────────────────────────────────────────────────────────
 
 const [, , name, portStr] = process.argv;
 
@@ -54,7 +54,7 @@ if (isNaN(port) || port < 1024 || port > 65535) {
   process.exit(1);
 }
 
-// ─── Derive names ─────────────────────────────────────────────
+// ─── Derive names ───────────────────────────────────────────────────────────
 
 // pr-budget → PrBudget (PascalCase)
 const toPascal = str => str
@@ -75,7 +75,7 @@ const toolClassName    = `${pascalName}Tool`;
 const promptClassName  = `${pascalName}Prompts`;
 const serverName       = `${name}-mcp`;
 
-// ─── Validate target ──────────────────────────────────────────
+// ─── Validate target ────────────────────────────────────────────────────────
 
 const starterDir = __dirname;
 const parentDir  = path.dirname(starterDir);
@@ -86,7 +86,7 @@ if (fs.existsSync(targetDir)) {
   process.exit(1);
 }
 
-// ─── Show plan ────────────────────────────────────────────────
+// ─── Show plan ──────────────────────────────────────────────────────────────
 
 console.log(`
   ┌──────────────────────────────────────────────────────┐
@@ -102,7 +102,7 @@ console.log(`
   └──────────────────────────────────────────────────────┘
 `);
 
-// ─── Step 1: Copy folder ──────────────────────────────────────
+// ─── Step 1: Copy folder ────────────────────────────────────────────────────
 
 function copyDirSync(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
@@ -120,7 +120,7 @@ function copyDirSync(src, dest) {
 console.log(`  📁 Copying starter.mcp → ${folderName}...`);
 copyDirSync(starterDir, targetDir);
 
-// ─── Step 2: Remove artifacts ──────────────────────────────────
+// ─── Step 2: Remove artifacts ───────────────────────────────────────────────
 
 console.log('  🧹 Removing build artifacts...');
 for (const dir of ['bin', 'obj', '.git', 'nohup.out', '.vscode', '.DS_Store']) {
@@ -138,7 +138,7 @@ if (fs.existsSync(clonePath)) {
   console.log('     🗑️  Removed clone.js');
 }
 
-// ─── Step 3: Rename project & source files ─────────────────────
+// ─── Step 3: Rename project & source files ──────────────────────────────────
 
 console.log('  📝 Renaming project files...');
 
@@ -163,7 +163,7 @@ if (fs.existsSync(oldPrompt)) {
   console.log(`     ✅ StarterPrompts.cs → ${promptClassName}.cs`);
 }
 
-// ─── Step 4: Replace content in text files ─────────────────────
+// ─── Step 4: Replace content in text files ──────────────────────────────────
 
 console.log('  🔄 Replacing content in code and configuration files...');
 
@@ -189,10 +189,16 @@ function replaceInFile(filePath) {
     .replaceAll('StarterPrompts',     promptClassName)
     .replaceAll('Starter MCP Server', displayName)
     .replaceAll('Starter MCP',        `${pascalName} MCP`)
+    .replaceAll('starter mcp',        `${name} mcp`)
     .replaceAll('DOMAIN STARTER',     `DOMAIN ${pascalName.toUpperCase()}`)
     .replaceAll('Domain Starter',     `Domain ${pascalName}`)
+    .replaceAll('domain Starter',     `domain ${pascalName}`)
+    .replaceAll('Starter Database',   `${pascalName} Database`)
+    .replaceAll('STARTER MODE',       `${pascalName.toUpperCase()} MODE`)
     .replaceAll('starter-mcp',        serverName)
     .replaceAll('apbn-starter-mcp',   `apbn-${name}-mcp`)
+    .replaceAll('- \\"starter\\":',   `- \\"${name}\\":`)
+    .replaceAll('"starter"',          `"${name}"`)
     .replaceAll('5170',               String(port))
     .replaceAll('5160',               String(port))
     .replaceAll('/ABSOLUTE/PATH/TO/starter.mcp', targetDir);
@@ -216,7 +222,7 @@ function walkAndReplace(dir) {
 walkAndReplace(targetDir);
 console.log('     ✅ All references updated');
 
-// ─── Done ──────────────────────────────────────────────────────
+// ─── Done ───────────────────────────────────────────────────────────────────
 
 console.log(`
   ─────────────────────────────────────────────────────

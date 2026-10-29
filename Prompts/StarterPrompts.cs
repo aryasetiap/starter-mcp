@@ -4,7 +4,7 @@ using ModelContextProtocol.Server;
 namespace starter_mcp.Prompts;
 
 /// <summary>
-/// Menyediakan prompt instruksi, domain rules, dan contoh kueri untuk MCP Server ini.
+/// Menyediakan prompt instruksi, domain rules, dan manifest kapabilitas routing untuk MCP Server ini.
 /// Diekspos secara dinamis ke Assistant API via protokol MCP (prompts/get).
 /// </summary>
 [McpServerPromptType]
@@ -35,5 +35,35 @@ public class StarterPrompts
         return "ATURAN DOMAIN STARTER:\n" +
                "1. Sajikan data dalam format yang jelas dan terstruktur (tabel markdown untuk data tabular).\n" +
                "2. Zero Dummy Data: Jika data tidak ditemukan, informasikan secara transparan tanpa mengarang nilai tiruan.";
+    }
+
+    [McpServerPrompt(Name = "capability_manifest")]
+    [Description("Routing capability manifest and domain hints untuk Domain Starter")]
+    public string GetCapabilityManifest()
+    {
+        return """
+        {
+          "ServerKey": "starter",
+          "RouterDescription": "- \"starter\": Untuk pertanyaan dan operasi terkait domain Starter.",
+          "Aliases": ["Starter MCP", "starter", "starter-mcp", "starter mcp"],
+          "RoutingHints": [
+            { "Phrase": "starter", "Weight": 10 },
+            { "Phrase": "sample tool", "Weight": 8 }
+          ],
+          "PagePathRules": [
+            { "Contains": "starter", "Priority": 80 }
+          ],
+          "IcaHints": [
+            "starter", "sample"
+          ],
+          "ClarificationGroup": null,
+          "ClarificationLabel": null,
+          "ClarificationOrder": 0,
+          "SourceLabel": "Starter Database",
+          "AgentDomainName": "Domain Starter",
+          "ScopeGuard": "\n\nCRITICAL DIRECTIVE (STRICT STARTER MODE):\n1. Anda sedang dikonfigurasi dalam mode sektor khusus: **Starter MCP**.\n2. Anda HANYA diizinkan menjawab pertanyaan yang berkaitan dengan domain Starter.\n3. Jika pengguna menanyakan hal di luar topik domain tersebut, Anda WAJIB menolak secara sopan dan menjelaskan batasan domain Anda.",
+          "ToolNamePatterns": ["sample_tool"]
+        }
+        """;
     }
 }
