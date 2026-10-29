@@ -1,6 +1,8 @@
 # Starter MCP Server — Satu APBN
 
-Template resmi MCP (Model Context Protocol) Server untuk ekosistem **Satu APBN**. Mendukung **dual transport** (stdio dan HTTP/SSE), modular, tanpa keterikatan database bawaan, dan dapat di-clone dalam 1 perintah.
+Template resmi MCP (Model Context Protocol) Server untuk ekosistem **Satu APBN**. Mendukung mode HTTP/SSE untuk integrasi `assistant.api`, modular, tanpa keterikatan database bawaan, dan dapat di-clone dalam 1 perintah.
+
+> 📖 **Panduan Lengkap untuk Programmer**: Lihat [PANDUAN_PEMBUATAN_MCP.md](PANDUAN_PEMBUATAN_MCP.md) untuk tutorial *step-by-step* pembuatan MCP dari awal hingga deployment.
 
 ---
 
@@ -10,16 +12,17 @@ Gunakan `clone.js` untuk membuat MCP Server baru secara instan:
 
 ```bash
 # Format: node clone.js <nama-mcp> [port]
-node clone.js pr-budget         # Membuat ../pr-budget.mcp/ pada port 5160
-node clone.js pr-tax 5170       # Membuat ../pr-tax.mcp/ pada port 5170
+node clone.js pr-budget         # Membuat ../pr-budget.mcp/ pada default port 5170
+node clone.js pr-tax 5175       # Membuat ../pr-tax.mcp/ pada port 5175
 node clone.js kn-asset 5180     # Membuat ../kn-asset.mcp/ pada port 5180
 ```
 
 Script akan otomatis:
 1. Menyalin folder dan merename file project (`.csproj`, `Tool.cs`, `Prompts.cs`).
 2. Menyesuaikan namespace C#, class names, server name, dan HTTP port.
-3. Mengupdate file konfigurasi (`launchSettings.json`, `Dockerfile`, `run-mcp.sh`, `claude_desktop_config.json`).
-4. Membersihkan sisa build artifacts (`bin/`, `obj/`, `.git/`, `clone.js`).
+3. Mengupdate file konfigurasi (`launchSettings.json`, `Dockerfile`, `appsettings.json`).
+4. Menyediakan template `appsettings.Development.json` lokal yang aman dari commit git.
+5. Membersihkan sisa build artifacts (`bin/`, `obj/`, `.git/`, `clone.js`).
 
 ---
 
@@ -27,39 +30,41 @@ Script akan otomatis:
 
 ```
 starter.mcp/
-├── Program.cs                    # Entry point dual transport (stdio + HTTP/SSE)
-├── starter.mcp.csproj            # .NET 10 project file (MCP SDK + Serilog)
+├── Program.cs                     # Entry point HTTP/SSE & auth middleware
+├── starter.mcp.csproj             # .NET 10 project file (MCP SDK + Serilog)
+├── PANDUAN_PEMBUATAN_MCP.md       # Panduan step-by-step pembuatan MCP baru
 ├── Tools/
-│   └── StarterTool.cs            # Definisi MCP Tools ([McpServerToolType])
+│   └── StarterTool.cs             # Definisi MCP Tools ([McpServerToolType])
 ├── Prompts/
-│   └── StarterPrompts.cs         # Definisi MCP Prompts ([McpServerPromptType])
+│   └── StarterPrompts.cs          # Definisi MCP Prompts ([McpServerPromptType])
 ├── Properties/
-│   └── launchSettings.json       # Profil stdio & http (default port 5160)
-├── appsettings.json              # Konfigurasi Production (placeholder env var)
-├── appsettings.Development.json  # Konfigurasi Development lokal
-├── Dockerfile                    # Docker build multi-stage (mode HTTP)
-├── run-mcp.sh                    # Wrapper script untuk Claude Desktop
-├── claude_desktop_config.json    # Contoh config Claude Desktop
-├── clone.js                      # Script automasi clone
-└── README.md                     # Dokumentasi & panduan resep
+│   └── launchSettings.json        # Profil http (default port 5170)
+├── appsettings.json               # Konfigurasi Production (placeholder env var)
+├── appsettings.Development.json   # Konfigurasi Development lokal (untracked oleh .gitignore)
+├── appsettings.Development.json.example # Contoh template development yang aman di-commit
+├── Dockerfile                     # Docker build multi-stage (mode HTTP)
+├── clone.js                       # Script automasi clone
+└── README.md                      # Dokumentasi & panduan resep
 ```
 
 ---
 
 ## 🛠️ Cara Menjalankan
 
-### 1. Mode HTTP/SSE (Rekomendasi untuk Satu APBN)
+### Mode HTTP/SSE (Standar Satu APBN)
 Digunakan oleh `assistant.api`, testing via browser, atau deployment container:
 ```bash
+# Menggunakan default port (5170)
 dotnet run --http
-# Endpoint MCP: http://localhost:5160/mcp
-```
 
-### 2. Mode stdio
-Digunakan oleh **Claude Desktop**, **VS Code**, atau **Cursor**:
-```bash
-dotnet run
+# Atau dengan custom port via argument:
+dotnet run --http --port 5175
+
+# Atau via environment variable:
+PORT=5175 dotnet run --http
 ```
+- **Endpoint MCP**: `http://localhost:5170/mcp`
+- **Health Check**: `http://localhost:5170/healthz`
 
 ---
 
@@ -96,7 +101,7 @@ public class MyPrompts
     [Description("Prompt klasifikasi intent untuk domain ini")]
     public string GetClassifierPrompt()
     {
-        return "Anda adalah classifier Satu APBN - Domain Anggaran...\n" +
+        return "Anda adalah sistem klasifikasi intent dan ekstraksi argumen untuk Satu APBN - Domain Anggaran...\n" +
                "Tool yang tersedia:\n" +
                "- hitung_alokasi(pagu, persen)\n\n" +
                "Contoh Output:\n" +
@@ -120,7 +125,7 @@ public class MyPrompts
 ## 🍳 Resep Penambahan Sumber Data (Flavors)
 
 ### Flavor A: Database SQL Server / DWH (EF Core)
-Cocok untuk MCP data warehouse seperti `pr-debt.mcp` dan `pr-eis.mcp`.
+Cocok untuk MCP data warehouse seperti `pr-debt.mcp`, `pr-eis.mcp`, dan `hr-analytics.mcp`.
 
 1. **Install Package**:
    ```bash
@@ -140,6 +145,16 @@ Cocok untuk MCP data warehouse seperti `pr-debt.mcp` dan `pr-eis.mcp`.
    ```csharp
    services.AddDbContext<AppDbContext>(options =>
        options.UseSqlServer(ResolveEnvVars(configuration.GetConnectionString("DefaultConnection") ?? "")));
+   ```
+
+4. **Konfigurasi Connection String**:
+   Letakkan string koneksi di `appsettings.Development.json` (bukan di `appsettings.json`):
+   ```json
+   {
+     "ConnectionStrings": {
+       "DefaultConnection": "Server=10.x.x.x,1433;Database=DB_APP;User Id=user;Password=pass;TrustServerCertificate=True;"
+     }
+   }
    ```
 
 ---
@@ -194,7 +209,7 @@ Cocok untuk pencarian semantik dokumen kebijakan / peraturan APBN.
 ---
 
 ### Flavor D: External REST API / Microservice
-Cocok untuk MCP yang berinteraksi dengan API lain (seperti `web-search.mcp`).
+Cocok untuk MCP yang berinteraksi dengan API eksternal (seperti `web-search.mcp` atau agregator microservice).
 
 1. **Daftarkan `HttpClient` di `Program.cs` (`RegisterServices`)**:
    ```csharp
@@ -223,25 +238,39 @@ Cocok untuk MCP yang berinteraksi dengan API lain (seperti `web-search.mcp`).
 
 ## 🔗 Integrasi ke Assistant API Satu APBN
 
-Setelah membuat MCP Server baru (misal `pr-budget.mcp` di port `5170`), daftarkan ke `assistant.api`:
+Satu APBN mendukung registrasi MCP secara terdesentralisasi:
 
-Buka `assistant.api/appsettings.Development.json` (atau `appsettings.json`):
+### 1. Registrasi via Database IAM (Rekomendasi Staging & Production)
+MCP server yang aktif didaftarkan pada tabel database IAM (`mcp_servers`), sehingga `assistant.api` membaca registry secara dinamis tanpa perlu deploy ulang kode:
+- **Server Name**: `budget`
+- **Mcp Endpoint Url**: `http://localhost:5170/mcp`
+- **Is Active**: `true`
+
+### 2. Registrasi via Konfigurasi Lokal (Development Fallback)
+Untuk pengujian lokal cepat, Anda dapat mendaftarkan endpoint pada `assistant.api/appsettings.Development.json`:
 ```json
 {
   "Mcp": {
     "Servers": {
-      "budget": "http://localhost:5170/mcp"
+      "budget": "http://localhost:5170"
     }
   }
 }
 ```
 
-Assistant API akan secara otomatis membaca Tool dan Prompts yang diekspos oleh MCP Server Anda saat startup!
+Assistant API akan secara otomatis membaca Tool dan Prompts yang diekspos oleh MCP Server Anda saat startup via protokol SSE (`GET /mcp/sse`)!
 
 ---
 
-## 🔒 Keamanan
+## 🔒 Standar Keamanan & Best Practices
 
-1. **Header Auth `X-MCP-Key`**: Dalam mode HTTP, server memvalidasi header `X-MCP-Key` jika konfigurasi `Mcp:ApiKey` diisi.
-2. **Standard Output Isolation**: Pada mode stdio, `Console.Out` dialihkan ke `Console.Error` sehingga hanya protokol JSON MCP yang keluar melalui stdout stream.
-3. **Environment Placeholders**: Mendukung placeholder `${ENV_VAR:default_value}` pada `appsettings.json` agar credentials production tidak ter-commit ke git.
+1. **Pemisahan Kredensial Sensitif**:
+   - `appsettings.json` hanya berisi template & placeholder env var (`${ENV_VAR:fallback}`).
+   - Kredensial lokal (API Key, Connection String DB) **WAJIB** disimpan di `appsettings.Development.json`.
+   - File `appsettings.Development.json` sudah tercatat di `.gitignore` dan tidak akan terkirim ke repository git.
+   - Tersedia file contoh `appsettings.Development.json.example` untuk memudahkan setup pertama kali.
+
+2. **Autentikasi Header API Key**:
+   - Server MCP memvalidasi header API Key jika `Mcp:ApiKey` dikonfigurasi.
+   - Mendukung standar header: `X-MCP-Key` (standar Satu APBN), `x-api-key`, `Authorization: Bearer <key>`.
+   - Endpoint `/healthz` tetap terbuka untuk health probe container tanpa membocorkan data.

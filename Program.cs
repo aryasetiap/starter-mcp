@@ -88,6 +88,7 @@ static async Task RunHttpModeAsync(string[] args)
            .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true)
            .AddEnvironmentVariables();
 
+    builder.Services.AddHealthChecks();
     RegisterServices(builder.Services, builder.Configuration);
 
     // MCP Server dengan HTTP transport
@@ -97,6 +98,9 @@ static async Task RunHttpModeAsync(string[] args)
                     .WithPromptsFromAssembly(typeof(StarterPrompts).Assembly);
 
     var app = builder.Build();
+
+    // Health check endpoint (tanpa autentikasi, aman untuk container probes)
+    app.MapHealthChecks("/healthz");
     
     // Auth Middleware: Memeriksa header API Key jika Mcp:ApiKey dikonfigurasi
     app.Use(async (context, next) =>
@@ -135,9 +139,18 @@ static async Task RunHttpModeAsync(string[] args)
 
     app.MapMcp("/mcp");
 
-    var port = "5160";
+    var portArg = args.FirstOrDefault(a => a.StartsWith("--port="))?.Split('=')[1]
+        ?? (Array.IndexOf(args, "--port") is int idx && idx >= 0 && idx < args.Length - 1 ? args[idx + 1] : null);
+
+    var port = portArg
+        ?? Environment.GetEnvironmentVariable("PORT")
+        ?? Environment.GetEnvironmentVariable("MCP_PORT")
+        ?? builder.Configuration["Mcp:Port"]
+        ?? "5170";
+
     Log.Information("Starter MCP Server (HTTP mode) running on:");
     Log.Information("  → Local:   http://localhost:{Port}/mcp", port);
+    Log.Information("  → Health:  http://localhost:{Port}/healthz", port);
     Log.Information("  → Network: http://0.0.0.0:{Port}/mcp", port);
 
     await app.RunAsync($"http://0.0.0.0:{port}");

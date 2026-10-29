@@ -6,8 +6,8 @@
  *   node clone.js <name> [port]
  *
  * Examples:
- *   node clone.js pr-budget         → Creates ../pr-budget.mcp/ on port 5160
- *   node clone.js pr-tax 5170       → Creates ../pr-tax.mcp/ on port 5170
+ *   node clone.js pr-budget         → Creates ../pr-budget.mcp/ on port 5170
+ *   node clone.js pr-tax 5175       → Creates ../pr-tax.mcp/ on port 5175
  *   node clone.js kn-asset 5180     → Creates ../kn-asset.mcp/ on port 5180
  *
  * What it does:
@@ -15,16 +15,15 @@
  *   2. Rename starter.mcp.csproj → {name}.mcp.csproj
  *   3. Rename Tools/StarterTool.cs & Prompts/StarterPrompts.cs
  *   4. Replace all "starter" references with the new name
- *   5. Update port in launchSettings.json, Dockerfile, Program.cs
- *   6. Update appsettings.json (server name, api key)
- *   7. Update run-mcp.sh & claude_desktop_config.json
- *   8. Clean up: bin/, obj/, .git/, clone.js
+ *   5. Update port in launchSettings.json, Dockerfile, Program.cs, appsettings.json
+ *   6. Update appsettings.json (server name, api key, port)
+ *   7. Clean up: bin/, obj/, .git/, clone.js
  */
 
 const fs   = require('fs');
 const path = require('path');
 
-// ─── Parse arguments ────────────────────────────────────────
+// ─── Parse arguments ──────────────────────────────────────────
 
 const [, , name, portStr] = process.argv;
 
@@ -34,12 +33,12 @@ if (!name) {
 
   Examples:
     node clone.js pr-budget
-    node clone.js pr-tax 5170
+    node clone.js pr-tax 5175
     node clone.js kn-asset 5180
 
   Arguments:
     name   lowercase, hyphens allowed (e.g., pr-budget, pr-tax, kn-asset)
-    port   optional port number (default: 5160)
+    port   optional port number (default: 5170)
   `);
   process.exit(1);
 }
@@ -49,13 +48,13 @@ if (!/^[a-z][a-z0-9-]*$/.test(name)) {
   process.exit(1);
 }
 
-const port = portStr ? parseInt(portStr, 10) : 5160;
+const port = portStr ? parseInt(portStr, 10) : 5170;
 if (isNaN(port) || port < 1024 || port > 65535) {
   console.error(`\n  ❌ Port must be between 1024 and 65535.\n`);
   process.exit(1);
 }
 
-// ─── Derive names ────────────────────────────────────────────
+// ─── Derive names ─────────────────────────────────────────────
 
 // pr-budget → PrBudget (PascalCase)
 const toPascal = str => str
@@ -76,7 +75,7 @@ const toolClassName    = `${pascalName}Tool`;
 const promptClassName  = `${pascalName}Prompts`;
 const serverName       = `${name}-mcp`;
 
-// ─── Validate target ─────────────────────────────────────────
+// ─── Validate target ──────────────────────────────────────────
 
 const starterDir = __dirname;
 const parentDir  = path.dirname(starterDir);
@@ -87,7 +86,7 @@ if (fs.existsSync(targetDir)) {
   process.exit(1);
 }
 
-// ─── Show plan ───────────────────────────────────────────────
+// ─── Show plan ────────────────────────────────────────────────
 
 console.log(`
   ┌──────────────────────────────────────────────────────┐
@@ -103,7 +102,7 @@ console.log(`
   └──────────────────────────────────────────────────────┘
 `);
 
-// ─── Step 1: Copy folder ─────────────────────────────────────
+// ─── Step 1: Copy folder ──────────────────────────────────────
 
 function copyDirSync(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
@@ -121,7 +120,7 @@ function copyDirSync(src, dest) {
 console.log(`  📁 Copying starter.mcp → ${folderName}...`);
 copyDirSync(starterDir, targetDir);
 
-// ─── Step 2: Remove artifacts ────────────────────────────────
+// ─── Step 2: Remove artifacts ──────────────────────────────────
 
 console.log('  🧹 Removing build artifacts...');
 for (const dir of ['bin', 'obj', '.git', 'nohup.out', '.vscode', '.DS_Store']) {
@@ -139,7 +138,7 @@ if (fs.existsSync(clonePath)) {
   console.log('     🗑️  Removed clone.js');
 }
 
-// ─── Step 3: Rename project & source files ───────────────────
+// ─── Step 3: Rename project & source files ─────────────────────
 
 console.log('  📝 Renaming project files...');
 
@@ -164,7 +163,7 @@ if (fs.existsSync(oldPrompt)) {
   console.log(`     ✅ StarterPrompts.cs → ${promptClassName}.cs`);
 }
 
-// ─── Step 4: Replace content in text files ───────────────────
+// ─── Step 4: Replace content in text files ─────────────────────
 
 console.log('  🔄 Replacing content in code and configuration files...');
 
@@ -194,6 +193,7 @@ function replaceInFile(filePath) {
     .replaceAll('Domain Starter',     `Domain ${pascalName}`)
     .replaceAll('starter-mcp',        serverName)
     .replaceAll('apbn-starter-mcp',   `apbn-${name}-mcp`)
+    .replaceAll('5170',               String(port))
     .replaceAll('5160',               String(port))
     .replaceAll('/ABSOLUTE/PATH/TO/starter.mcp', targetDir);
 
@@ -216,16 +216,7 @@ function walkAndReplace(dir) {
 walkAndReplace(targetDir);
 console.log('     ✅ All references updated');
 
-// ─── Step 5: Make run-mcp.sh executable ─────────────────────
-
-const runShPath = path.join(targetDir, 'run-mcp.sh');
-if (fs.existsSync(runShPath)) {
-  try {
-    fs.chmodSync(runShPath, 0o755);
-  } catch {}
-}
-
-// ─── Done ────────────────────────────────────────────────────
+// ─── Done ──────────────────────────────────────────────────────
 
 console.log(`
   ─────────────────────────────────────────────────────
@@ -236,22 +227,29 @@ console.log(`
          cd ../${folderName}
          dotnet build
 
-    2. Run MCP Server:
-         # Mode HTTP/SSE (untuk Satu APBN Assistant API / Browser)
+    2. Run MCP Server (Mode HTTP/SSE untuk Satu APBN Assistant API):
          dotnet run --http
          # → Running on http://localhost:${port}/mcp
+         # → Health check: http://localhost:${port}/healthz
 
-         # Mode stdio (untuk Claude Desktop / VS Code)
-         dotnet run
+    3. Credentials & Settings (Development):
+         File 'appsettings.Development.json' telah disiapkan dengan ApiKey default.
+         File ini sudah ada di .gitignore (aman dari commit git).
+         Letakkan connection string sensitif atau secret API di file tersebut.
 
-    3. Register to Satu APBN Assistant API (appsettings.Development.json):
-         "Mcp": {
-           "Servers": {
-             "${name}": "http://localhost:${port}/mcp"
+    4. Register to Satu APBN Assistant API:
+         Opsi A - Via IAM Database (Production/Staging):
+           Daftarkan server '${name}' pada master MCP IAM dengan endpoint:
+           http://localhost:${port}/mcp
+
+         Opsi B - Via assistant.api (appsettings.Development.json):
+           "Mcp": {
+             "Servers": {
+               "${name}": "http://localhost:${port}"
+             }
            }
-         }
 
-    4. Add Database or Vector Store (lihat README.md untuk resep lengkap):
+    5. Add Database or Vector Store (lihat README.md untuk resep lengkap):
          - SQL Server: dotnet add package Microsoft.EntityFrameworkCore.SqlServer
          - PostgreSQL: dotnet add package Npgsql.EntityFrameworkCore.PostgreSQL
          - pgvector:   dotnet add package Pgvector.EntityFrameworkCore

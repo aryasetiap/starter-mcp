@@ -1,0 +1,11 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Debug",
+      "Microsoft.AspNetCore": "Information"
+    }
+  },
+  "Mcp": {
+    "ApiKey": "${MCP_API_KEY:mcp_sec_9d3a7f82b1c6d4e5f0a9b8c7d6e5f4a3b2c1d0e9}"
+  }
+}

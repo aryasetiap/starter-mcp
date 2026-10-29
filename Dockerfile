@@ -1,7 +1,7 @@
 # Gunakan image ASP.NET Core 10.0 sebagai base runtime
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 WORKDIR /app
-EXPOSE 5160
+EXPOSE 5170
 
 # Gunakan SDK 10.0 untuk tahap build
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -26,7 +26,7 @@ WORKDIR /app
 COPY --from=publish /app/publish .
 
 # Port default HTTP mode
-ENV ASPNETCORE_URLS=http://+:5160
+ENV ASPNETCORE_URLS=http://+:5170
 
 # ENTRYPOINT menjalankan server dalam mode HTTP
 ENTRYPOINT ["dotnet", "starter.mcp.dll", "--http"]
