@@ -8,7 +8,7 @@ Template resmi MCP (Model Context Protocol) Server untuk ekosistem **Satu APBN**
 
 ## Skill untuk AI Coding Agent
 
-Skill workspace [`mcp-developer`](../.agents/skills/mcp-developer/SKILL.md) memandu scaffolding, tools/prompts, capability manifest, keamanan konfigurasi, pengujian, dan registrasi melalui IAM.
+Skill project [`mcp-developer`](.agents/skills/mcp-developer/SKILL.md) memandu scaffolding, tools/prompts, capability manifest, keamanan konfigurasi, pengujian, dan registrasi melalui IAM.
 
 Contoh pemakaian pada coding agent yang mendukung skills:
 
@@ -16,7 +16,7 @@ Contoh pemakaian pada coding agent yang mendukung skills:
 Gunakan $mcp-developer untuk membuat MCP domain anggaran dari starter.mcp.
 ```
 
-Skill ini berada di `.agents/skills/mcp-developer/` pada root workspace Satu APBN. Ini bukan persona Copilot `@mcp-developer`; ketersediaan otomatis mengikuti dukungan discovery skill pada agent yang digunakan.
+Skill berada di `.agents/skills/mcp-developer/` di dalam repository ini dan otomatis disalin oleh `clone.js` ke project MCP baru, beserta panduan dan kebijakan data yang dirujuknya. Programmer cukup membuka repository template atau hasil clone, tanpa workspace Satu APBN. Ketersediaan otomatis mengikuti dukungan discovery skill pada agent; jika belum terdeteksi, minta agent membaca `.agents/skills/mcp-developer/SKILL.md` langsung.
 
 ---
 
@@ -44,6 +44,8 @@ Script akan otomatis:
 
 ```
 starter.mcp/
+├── .agents/                       # Skill mcp-developer dan kebijakan data lokal
+├── AGENTS.md                      # Instruksi agent untuk repository ini
 ├── Program.cs                     # Entry point HTTP/SSE & auth middleware
 ├── starter.mcp.csproj             # .NET 10 project file (MCP SDK + Serilog)
 ├── PANDUAN_PEMBUATAN_MCP.md       # Panduan step-by-step pembuatan MCP baru
@@ -292,7 +294,7 @@ Registry IAM bersumber dari tabel `apps` dan dibaca melalui `GET /iam-agent/mcp-
 
 Discovery dilakukan saat runtime dan dapat tertunda oleh cache: registri sekitar 5 menit dan profil manifest sekitar 10 menit. Registrasi MCP yang mengikuti kontrak yang didukung tidak memerlukan rebuild atau restart rutin assistant. Autentikasi dengan skema baru dapat membutuhkan konfigurasi platform oleh administrator.
 
-Lihat [Langkah 7 panduan](PANDUAN_PEMBUATAN_MCP.md#langkah-7-registrasi-mcp-melalui-iam). Versi Word bergambar tersedia di [PANDUAN_PEMBUATAN_MCP.docx](PANDUAN_PEMBUATAN_MCP.docx).
+Lihat [Langkah 7 panduan](PANDUAN_PEMBUATAN_MCP.md#langkah-7-registrasi-mcp-melalui-iam) dan [pengembangan dengan AI agent](PANDUAN_PEMBUATAN_MCP.md#pengembangan-dengan-ai-agent).
 
 ---
 

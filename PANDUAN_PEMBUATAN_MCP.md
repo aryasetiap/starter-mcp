@@ -16,6 +16,7 @@ Dokumen ini adalah panduan teknis **langkah demi langkah (step-by-step)** bagi s
 9. [Langkah 7: Registrasi MCP melalui IAM](#langkah-7-registrasi-mcp-melalui-iam)
 10. [Langkah 8: Deployment Container (Docker / Kubernetes)](#langkah-8-deployment-container-docker--kubernetes)
 11. [Checklist Kualitas Sebelum Pull Request](#checklist-kualitas-sebelum-pull-request)
+12. [Pengembangan dengan AI Agent](#pengembangan-dengan-ai-agent)
 
 ---
 
@@ -46,6 +47,38 @@ Pastikan tools berikut sudah terpasang di komputer pengembangan Anda:
 - **Git**
 - **IDE/Editor**: Visual Studio, VS Code, JetBrains Rider, dsb.
 - **cURL** atau REST Client untuk pengujian endpoint HTTP.
+
+---
+
+## Pengembangan dengan AI Agent
+
+Penggunaan AI agent bersifat opsional. Pada repository ini tersedia skill [`mcp-developer`](.agents/skills/mcp-developer/SKILL.md) di `.agents/skills/mcp-developer/SKILL.md`. Skill mengarahkan agent mengikuti template dan panduan ini untuk scaffolding, tools/prompts, capability manifest, keamanan konfigurasi, pengujian, serta registrasi IAM.
+
+Buka repository template atau project MCP hasil clone pada coding agent yang mendukung skills, lalu gunakan instruksi seperti:
+
+```text
+Gunakan $mcp-developer untuk membuat project pr-budget.mcp dari starter.mcp
+pada port 5171. Domainnya realisasi anggaran dan key IAM-nya budget.
+Gunakan sumber data yang saya berikan dan jangan membuat data dummy.
+```
+
+Untuk project yang sudah ada:
+
+```text
+Gunakan $mcp-developer untuk menambahkan tool pada pr-budget.mcp.
+Periksa implementasi yang ada, sesuaikan prompt dan capability_manifest,
+lalu jalankan build serta pemeriksaan yang relevan.
+```
+
+Nama tool, sumber data, dan aturan bisnis tetap harus sesuai kebutuhan nyata. Jangan memberikan credential dalam prompt; gunakan konfigurasi lokal yang di-ignore atau secret management.
+
+### Ketersediaan skill pada project hasil clone
+
+Skill disimpan di dalam template pada `.agents/skills/mcp-developer/SKILL.md`. `clone.js` menyalin folder `.agents`, instruksi `AGENTS.md`, dan panduan ini ke project baru. Seluruh referensi skill mengarah ke file lokal project; programmer tidak perlu meng-clone workspace Satu APBN.
+
+Pada repository hasil clone, gunakan skill untuk mengembangkan project yang sudah ada. `clone.js` sengaja tidak disertakan pada hasil clone; buat project baru lain dari repository template asal. Jika agent belum mendeteksi skill secara otomatis, minta agent membaca `.agents/skills/mcp-developer/SKILL.md` langsung.
+
+Skill tidak menggantikan registrasi dan pemberian akses melalui IAM pada [Langkah 7](#langkah-7-registrasi-mcp-melalui-iam). Developer MCP tetap tidak perlu mengubah repository `assistant.api`. Hasil pekerjaan agent perlu ditinjau, dan klaim build maupun pengujian harus didukung hasil pemeriksaan yang benar-benar dijalankan.
 
 ---
 
